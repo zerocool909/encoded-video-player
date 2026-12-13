@@ -42,7 +42,7 @@ Those links are references only. This repository ships no downloader code, embed
 
 `tools/get-clip.mjs` wraps yt-dlp for you: it downloads one clip into `clips/`, serves this folder locally, and opens the player with that clip already loaded.
 
-Requires Node 18+, [yt-dlp](https://github.com/yt-dlp/yt-dlp) and ffmpeg on your PATH.
+Requires Node 18+, [yt-dlp](https://github.com/yt-dlp/yt-dlp) and ffmpeg on your PATH. Use a current yt-dlp: YouTube changes often and old releases fail with "The page needs to be reloaded" (`pipx upgrade yt-dlp`, or `yt-dlp -U` for the binary). A Python 3.9 environment caps pip at an outdated yt-dlp.
 
 ```bash
 node tools/get-clip.mjs "https://example.com/watch?v=…"
