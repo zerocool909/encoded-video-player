@@ -323,6 +323,24 @@
   .lib-card-title { font-size: var(--fs-sm); font-weight: 500; }
   .lib-card-meta { margin-block-start: 2px; font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-faint); }
 
+  /* Source clips (samples empty state) */
+  .source-clips {
+    display: grid; gap: var(--s2);
+    margin-block-start: var(--s4); padding: var(--s5);
+    border-style: dashed; border-color: var(--border-strong);
+  }
+  .source-clips h3 { font-size: var(--fs-base); font-weight: 600; }
+  .source-clips p { color: var(--text-muted); font-size: var(--fs-sm); max-inline-size: 72ch; }
+  .source-clips strong { color: var(--text); font-weight: 600; }
+  .source-clips a {
+    color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px;
+    border-radius: 2px; transition: color var(--d-fast) var(--ease);
+  }
+  @media (hover: hover) { .source-clips a:hover { color: var(--text); } }
+  .source-apps { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); margin-block-start: var(--s1); }
+  .source-apps li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s2); font-size: var(--fs-sm); }
+  .source-platform { font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-faint); }
+
   /* Compression */
   .compress-panel { padding: var(--s5); }
   .actions { display: flex; gap: var(--s2); flex-wrap: wrap; margin-block-start: var(--s5); }
