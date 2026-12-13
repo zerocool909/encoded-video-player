@@ -380,6 +380,15 @@
     .player-section { grid-template-columns: 1fr; }
     .topnav { gap: var(--s4); }
   }
+  /* Touch pointers get larger hit areas without thickening the desktop UI. */
+  @media (pointer: coarse) {
+    .seek-row { min-block-size: 44px; }
+    .seek { block-size: 8px; }
+    .seek::-webkit-slider-thumb { inline-size: 22px; block-size: 22px; }
+    .seek::-moz-range-thumb { inline-size: 22px; block-size: 22px; }
+    .ctrl { inline-size: 44px; block-size: 44px; min-inline-size: 44px; }
+    .topnav a { padding-block: 10px; }
+  }
   @media (max-width: 560px) {
     main { padding-inline: var(--s4); }
     .topbar { padding-inline: var(--s4); }

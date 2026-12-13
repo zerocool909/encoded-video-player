@@ -662,6 +662,112 @@
     updateCompressPlan();
   }
 
+  /* ---------- WebM duration patch ----------
+     MediaRecorder emits a streamable WebM whose Segment carries no Duration and
+     no Cues, so players report an unknown length until the clip is indexed.
+     Write the real duration into Segment > Info > Duration. */
+  function readVint(buf, pos, keepMarker) {
+    if (pos < 0 || pos >= buf.length) return null;
+    var first = buf[pos], len = 1, mask = 0x80;
+    while (!(first & mask)) { mask >>= 1; len++; if (len > 8) return null; }
+    if (pos + len > buf.length) return null;
+    var value = keepMarker ? first : (first & (0xFF >> len));
+    for (var i = 1; i < len; i++) value = value * 256 + buf[pos + i];
+    var allOnes = keepMarker ? -1 : Math.pow(2, 7 * len) - 1;
+    return { value: value, length: len, unknown: !keepMarker && value === allOnes };
+  }
+
+  function encodeSize(n) {
+    for (var len = 1; len <= 8; len++) {
+      if (n < Math.pow(2, 7 * len) - 1) {
+        var out = new Uint8Array(len);
+        var v = n;
+        for (var i = len - 1; i >= 0; i--) { out[i] = v & 0xFF; v = Math.floor(v / 256); }
+        out[0] |= 0x80 >> (len - 1);
+        return out;
+      }
+    }
+    return null;
+  }
+
+  function findElement(buf, start, end, id) {
+    var pos = start;
+    while (pos < end) {
+      var idv = readVint(buf, pos, true);
+      if (!idv) return null;
+      var sz = readVint(buf, pos + idv.length, false);
+      if (!sz) return null;
+      var dataStart = pos + idv.length + sz.length;
+      var dataEnd = sz.unknown ? end : Math.min(end, dataStart + sz.value);
+      if (idv.value === id) {
+        return { sizePos: pos + idv.length, sizeLen: sz.length, size: sz.unknown ? null : sz.value, dataStart: dataStart, dataEnd: dataEnd };
+      }
+      pos = dataEnd;
+    }
+    return null;
+  }
+
+  function writeFloat(view, offset, size, value) {
+    if (size === 4) view.setFloat32(offset, value, false);
+    else view.setFloat64(offset, value, false);
+  }
+
+  function patchWebmDuration(bytes, seconds) {
+    var segment = findElement(bytes, 0, bytes.length, 0x18538067);
+    if (!segment) return null;
+    var info = findElement(bytes, segment.dataStart, segment.dataEnd, 0x1549A966);
+    if (!info || info.size === null) return null;
+
+    var scaleEl = findElement(bytes, info.dataStart, info.dataEnd, 0x2AD7B1);
+    var scale = 1000000; // EBML default TimecodeScale
+    if (scaleEl && scaleEl.size) {
+      var s = 0;
+      for (var i = 0; i < scaleEl.size; i++) s = s * 256 + bytes[scaleEl.dataStart + i];
+      if (s > 0) scale = s;
+    }
+    var units = Math.max(0, seconds) * 1e9 / scale;
+
+    var durationEl = findElement(bytes, info.dataStart, info.dataEnd, 0x4489);
+    if (durationEl) {
+      var copy = new Uint8Array(bytes);
+      writeFloat(new DataView(copy.buffer), durationEl.dataStart, durationEl.size, units);
+      return copy;
+    }
+
+    var el = new Uint8Array(11);
+    el[0] = 0x44; el[1] = 0x89; el[2] = 0x88;
+    writeFloat(new DataView(el.buffer), 3, 8, units);
+
+    var newInfoSize = info.size + el.length;
+    var sizeBytes = encodeSize(newInfoSize);
+    if (!sizeBytes) return null;
+
+    var delta = sizeBytes.length - info.sizeLen;
+    var out = new Uint8Array(bytes.length + el.length + delta);
+    var at = 0;
+    out.set(bytes.subarray(0, info.sizePos), at); at += info.sizePos;
+    out.set(sizeBytes, at); at += sizeBytes.length;
+    out.set(bytes.subarray(info.sizePos + info.sizeLen, info.dataEnd), at); at += info.dataEnd - (info.sizePos + info.sizeLen);
+    out.set(el, at); at += el.length;
+    out.set(bytes.subarray(info.dataEnd), at);
+
+    // Segment size is normally unknown (streamed); keep it in sync if a muxer wrote one.
+    if (segment.size !== null) {
+      var segPatch = encodeSize(segment.size + el.length + delta);
+      if (!segPatch || segPatch.length !== segment.sizeLen) return null;
+      out.set(segPatch, segment.sizePos);
+    }
+    return out;
+  }
+
+  function applyDuration(blob, seconds) {
+    if (!blob || !blob.size || !seconds) return Promise.resolve(blob);
+    return blob.arrayBuffer().then(function (buf) {
+      var patched = patchWebmDuration(new Uint8Array(buf), seconds);
+      return patched ? new Blob([patched], { type: 'video/webm' }) : blob;
+    }).catch(function () { return blob; });
+  }
+
   function startCompression() {
     if (cz.running || !current) return;
     czError.hidden = true;
@@ -750,24 +856,28 @@
     function finish() {
       cancelAnimationFrame(raf);
       if (cz.cancelled) { czReset(); czSetProgress(0, 'Cancelled'); return; }
-      var blob = new Blob(chunks, { type: 'video/webm' });
-      cz.blob = blob;
-      if (cz.url) URL.revokeObjectURL(cz.url);
-      cz.url = URL.createObjectURL(blob);
-      var base = (current.title || 'video').replace(/\.[^.]+$/, '').replace(/[^\w-]+/g, '-').slice(0, 60) || 'video';
-      czDownload.href = cz.url;
-      czDownload.download = base + '-' + plan.w + 'x' + plan.h + '-compressed.webm';
-      czDownload.hidden = false;
-      var ratio = blob.size ? (plan.srcBytes / blob.size) : 0;
-      czSetProgress(100, 'Finished · ' + fmtBytes(blob.size));
-      czResult.hidden = false;
-      czResult.textContent = 'Done. ' + fmtBytes(plan.srcBytes) + ' → ' + fmtBytes(blob.size) +
-        (ratio ? ' (' + ratio.toFixed(1) + '× smaller, ' + Math.round((1 - blob.size / plan.srcBytes) * 100) + '% saved)' : '') +
-        '. Source resolution ' + (video.videoWidth || '?') + '×' + (video.videoHeight || '?') + ' → ' + plan.w + '×' + plan.h + '.';
-      cz.running = false;
-      czStart.disabled = false;
-      czCancel.hidden = true;
-      if (cz.el) { try { cz.el.pause(); } catch (e) {} }
+      var raw = new Blob(chunks, { type: 'video/webm' });
+      var seconds = plan.dur || (el.currentTime > 0 ? el.currentTime : 0);
+      applyDuration(raw, seconds).then(function (blob) {
+        if (cz.cancelled) { czReset(); return; }
+        cz.blob = blob;
+        if (cz.url) URL.revokeObjectURL(cz.url);
+        cz.url = URL.createObjectURL(blob);
+        var base = (current.title || 'video').replace(/\.[^.]+$/, '').replace(/[^\w-]+/g, '-').slice(0, 60) || 'video';
+        czDownload.href = cz.url;
+        czDownload.download = base + '-' + plan.w + 'x' + plan.h + '-compressed.webm';
+        czDownload.hidden = false;
+        var ratio = blob.size ? (plan.srcBytes / blob.size) : 0;
+        czSetProgress(100, 'Finished · ' + fmtBytes(blob.size));
+        czResult.hidden = false;
+        czResult.textContent = 'Done. ' + fmtBytes(plan.srcBytes) + ' → ' + fmtBytes(blob.size) +
+          (ratio ? ' (' + ratio.toFixed(1) + '× smaller, ' + Math.round((1 - blob.size / plan.srcBytes) * 100) + '% saved)' : '') +
+          '. Source resolution ' + (video.videoWidth || '?') + '×' + (video.videoHeight || '?') + ' → ' + plan.w + '×' + plan.h + '.';
+        cz.running = false;
+        czStart.disabled = false;
+        czCancel.hidden = true;
+        if (cz.el) { try { cz.el.pause(); } catch (e) {} }
+      });
     }
 
     rec.onstop = finish;
