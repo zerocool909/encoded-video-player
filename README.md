@@ -1,60 +1,38 @@
-# Clip Compressor
+# Encoded Video Player
 
-A local-first video clip compressor built with React 19, Vite, TypeScript, and
-Astryx. Clip Compressor only opens files you already have on your device. It
-does not download, mirror, re-host, automate, or bundle a downloader.
+A beautiful, browser-based video player for **compressed and encoded** video. Drop in any encoded file (H.264, HEVC/H.265, VP9, AV1, …) and get instant playback with rich codec, bitrate and compression analytics.
 
-## Getting source clips
+## Features
 
-To try the compressor you need a source clip. The community-maintained
-[awesome-video-downloaders](https://github.com/antonio-orionus/awesome-video-downloaders)
-list indexes user-facing apps for downloading video and audio that you have the
-right to use. Pick an app for your platform, download a clip, then bring it back
-here.
-
-A few headline apps from the list:
-
-| App | Platform | What it is |
-| --- | --- | --- |
-| [Arroxy](https://github.com/antonio-orionus/Arroxy) | Windows, macOS, Linux | Open-source desktop downloader with a built-in browser, playlists, and trim. |
-| [ytDownloader](https://github.com/aandrew-me/ytDownloader) | Windows, macOS, Linux | Desktop app for downloading video and audio from hundreds of sites. |
-| [YTSage](https://github.com/oop7/YTSage) | Windows, macOS, Linux | PySide6 YouTube downloader with quality, audio, subtitle, and metadata tools. |
-
-### Workflow: download -> load -> inspect -> compress
-
-1. **Download** — Use the curated list or one of the apps above to save a clip
-   you have permission to use.
-2. **Load** — Open the downloaded file in Clip Compressor. The file stays on
-   your device.
-3. **Inspect** — Check the clip's format, size, and resolution before changing
-   it.
-4. **Compress** — Choose a smaller target and save the compressed copy.
-
-The list is a community resource rather than an API. The app links to project
-pages and makes no network calls at load time, so it keeps working if the list
-is renamed, archived, or temporarily unreachable. If a link moves, update
-`CURATED_LIST_URL` and `HEADLINE_APPS` in `src/pages/VideoCompressor.tsx` and the
-table above.
-
-## Terms and local law
-
-You are responsible for complying with each site's terms of service and the
-copyright and other laws where you live. Only download clips you have the right
-to use. This project links to third-party apps; it does not host, mirror,
-control, or endorse them.
+- Custom control surface: play/pause, seek, volume, mute, speed, PiP, fullscreen
+- Drag-and-drop / file picker / URL loading
+- Codec, resolution, duration, frame rate, file size and bitrate details
+- Compression analytics: raw (uncompressed) estimate vs encoded size, ratio and space saved
+- Curated sample library (H.264, HEVC, VP9) generated with ffmpeg
+- Keyboard shortcuts
+- Responsive, dark glassmorphic UI with reduced-motion support
 
 ## Run locally
 
-```bash
-npm install --no-bin-links
-npm run dev
-```
-
-## Verify
+No build step required. Serve the folder with any static server:
 
 ```bash
-node node_modules/typescript/bin/tsc --noEmit
-node node_modules/vitest/vitest.mjs run
-node node_modules/vite/bin/vite.js build
-node node_modules/@astryxdesign/cli/clients/cli/bin/astryx.mjs doctor --built dist
+npx serve .
+# or
+python -m http.server 8080
 ```
+
+Then open http://localhost:8080.
+
+## Project structure
+
+```
+index.html   # markup
+styles.css    # styling
+app.js        # player logic
+assets/videos # sample encoded videos
+```
+
+## License
+
+MIT
