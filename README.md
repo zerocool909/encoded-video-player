@@ -11,6 +11,36 @@ A beautiful, browser-based video player for **compressed and encoded** video. Dr
 - Curated sample library (H.264, HEVC, VP9) generated with ffmpeg
 - Keyboard shortcuts
 - Responsive, dark glassmorphic UI with reduced-motion support
+- A "getting source clips" pointer to a curated downloader list, for visitors who arrive without a file
+
+## Getting source clips
+
+The player can only open files you already have — it never downloads, mirrors or fetches a clip for you. Bring your own recording, or get one with a downloader app you run yourself.
+
+### Workflow: download → load → inspect → compress
+
+1. **Download** a clip you are allowed to use, using a downloader app you choose and run outside this page.
+2. **Load** it into the player: drop the file on the player, use *Open file*, or paste a direct file URL with *Load URL*.
+3. **Inspect** the Details panel for codec, resolution, duration, frame rate, file size and bitrate.
+4. **Compress** with the *Compress video* button to re-encode the clip locally in the browser, then compare the ratio and the space saved.
+
+### Where to find downloader apps
+
+Start with the curated list: **[awesome-video-downloaders](https://github.com/antonio-orionus/awesome-video-downloaders)** — a community-maintained index of downloader apps for desktop, mobile and the web.
+
+Two or three headline apps from that list, as starting points:
+
+| App | Platform | Notes |
+| --- | --- | --- |
+| [yt-dlp](https://github.com/yt-dlp/yt-dlp) | CLI — Windows, macOS, Linux | Actively maintained command-line tool; pick the format and quality explicitly. |
+| [Cobalt](https://cobalt.tools/) | Web — any modern browser | Paste a link, choose a quality, save the file. |
+| [4K Video Downloader+](https://www.4kdownload.com/) | Desktop — Windows, macOS, Linux | GUI app for saving clips at a chosen resolution. |
+
+Those links are references only. This repository ships no downloader code, embeds nothing and makes no network calls at page load, so the page keeps working offline and the samples still load when the external list is unreachable. If the list is renamed, moved or archived, look it up by name — the page uses a plain anchor, not an API.
+
+### Terms and local law
+
+You are responsible for every clip you download. Check each site's terms of service, and the copyright and other laws where you live, before downloading; only use clips you have the right to use. This project makes no claim that any particular site or file can or should be downloaded, and it does not help bypass paywalls, logins or DRM.
 
 ## Run locally
 

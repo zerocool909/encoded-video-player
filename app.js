@@ -162,7 +162,7 @@
     setLoading(false);
     playerStatus.hidden = false;
     playerStatusTitle.textContent = 'No video loaded yet.';
-    playerStatusText.textContent = 'Choose a sample below, drop a file onto the player, or load a URL.';
+    playerStatusText.textContent = 'Choose a sample below, drop a file onto the player, or load a URL. No clip yet? The samples section links a curated list of downloader apps.';
     playerStatus.classList.add('is-empty');
     playerError.hidden = true;
   }
