@@ -500,14 +500,17 @@
   });
 
   var MEDIA_FILE = /\.(mp4|webm|m4v|mov|ogv|ogg|mkv)$/i;
-  var PAGE_HOSTS = /^(www\.)?(youtube\.com|youtu\.be|vimeo\.com|dailymotion\.com|tiktok\.com|instagram\.com|facebook\.com|x\.com|twitter\.com|reddit\.com)$/i;
+  var PAGE_HOSTS = /(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be|vimeo\.com|dailymotion\.com|tiktok\.com|instagram\.com|facebook\.com|fb\.watch|x\.com|twitter\.com|reddit\.com)$/i;
 
+  // A page link can never play here: the browser would fetch HTML, and these
+  // sites block cross-origin media requests anyway. Reject it as input, before
+  // any request is made, instead of after a failed load.
   function describeUrlProblem(u) {
     var parsed;
     try { parsed = new URL(u); } catch (e) { return 'That is not a valid URL.'; }
     if (!/^https?:$/.test(parsed.protocol)) return 'Only http and https links can be loaded.';
     if (PAGE_HOSTS.test(parsed.hostname)) {
-      return 'That is a page on ' + parsed.hostname.replace(/^www\./, '') + ', not a video file. Save the clip with a downloader first, then open the downloaded file with Open file.';
+      return 'That is a page on ' + parsed.hostname.replace(/^(www|m|music)\./, '') + ', not a video file. Download the clip with a downloader app (the Samples section lists some), then open the saved file with Open file.';
     }
     if (!MEDIA_FILE.test(parsed.pathname)) {
       return 'That link has no video extension, so it is likely a web page rather than a file. Direct links end in .mp4, .webm or .mov.';
@@ -515,11 +518,16 @@
     return '';
   }
 
+  function isPageLink(u) {
+    try { return PAGE_HOSTS.test(new URL(u).hostname); } catch (e) { return false; }
+  }
+
   function submitUrl() {
     var u = urlInput.value.trim();
     var problem = describeUrlProblem(u);
     var hardError = problem === 'That is not a valid URL.' || problem === 'Only http and https links can be loaded.';
-    if (hardError) {
+    // Page links are rejected in the dialog, before any network request.
+    if (hardError || isPageLink(u)) {
       urlErr.hidden = false;
       urlErr.textContent = problem;
       urlInput.setAttribute('aria-invalid', 'true');
