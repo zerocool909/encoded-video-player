@@ -522,6 +522,40 @@
     try { return PAGE_HOSTS.test(new URL(u).hostname); } catch (e) { return false; }
   }
 
+  // Probe first; only add the entry to the library once it is actually playable.
+  function probeRemote(u, entry, onSettled) {
+    var tmp = document.createElement('video');
+    tmp.preload = 'metadata';
+    tmp.muted = true;
+    tmp.src = u;
+
+    function settle() {
+      tmp.removeAttribute('src');
+      tmp.load();
+      if (onSettled) onSettled();
+    }
+
+    tmp.addEventListener('loadedmetadata', function () {
+      entry.res = (tmp.videoWidth || 0) + '×' + (tmp.videoHeight || 0);
+      entry.dur = tmp.duration || 0;
+      entry.size = 0;
+      entry.bitrate = 0;
+      LIBRARY.push(entry);
+      libList.appendChild(makeLibItem(entry));
+      libGrid.appendChild(makeLibCard(entry));
+      loadEntry(entry);
+      settle();
+    }, { once: true });
+
+    tmp.addEventListener('error', function () {
+      var hint = describeUrlProblem(u);
+      setError(hint || mediaErrorMessage(tmp.error, u));
+      settle();
+    }, { once: true });
+
+    tmp.load();
+  }
+
   function submitUrl() {
     var u = urlInput.value.trim();
     var problem = describeUrlProblem(u);
@@ -546,42 +580,31 @@
       desc: 'Loaded from URL',
     };
 
-    // Probe first; only add the entry to the library once it is actually playable.
-    var tmp = document.createElement('video');
-    tmp.preload = 'metadata';
-    tmp.muted = true;
-    tmp.src = u;
-
-    function settle() {
+    probeRemote(u, entry, function () {
       urlLoad.setAttribute('aria-busy', 'false');
       urlLoad.disabled = false;
-      tmp.removeAttribute('src');
-      tmp.load();
-    }
-
-    tmp.addEventListener('loadedmetadata', function () {
-      entry.res = (tmp.videoWidth || 0) + '×' + (tmp.videoHeight || 0);
-      entry.dur = tmp.duration || 0;
-      entry.size = 0;
-      entry.bitrate = 0;
-      LIBRARY.push(entry);
-      libList.appendChild(makeLibItem(entry));
-      libGrid.appendChild(makeLibCard(entry));
-      loadEntry(entry);
-      settle();
       closeModal(true);
-    }, { once: true });
-
-    tmp.addEventListener('error', function () {
-      settle();
-      var hint = describeUrlProblem(u);
-      setError(hint || mediaErrorMessage(tmp.error, u));
-      closeModal(true);
-    }, { once: true });
-
-    tmp.load();
+    });
   }
   urlLoad.addEventListener('click', submitUrl);
+
+  // Deep link: ?src=<path or URL> opens a clip directly. tools/get-clip.mjs
+  // uses it to hand a freshly downloaded file to the player.
+  function openFromQuery() {
+    var src = null;
+    try { src = new URLSearchParams(window.location.search).get('src'); } catch (e) { return; }
+    if (!src || isPageLink(src)) return;
+    var abs;
+    try { abs = new URL(src, window.location.href).href; } catch (e) { return; }
+    var name = abs.split('?')[0].split('/').pop();
+    try { name = decodeURIComponent(name); } catch (e) { /* keep raw */ }
+    probeRemote(abs, {
+      id: 'src-' + Date.now(),
+      title: name || 'Video from link',
+      file: abs, codec: 'REMOTE', res: '—', size: 0, dur: 0, fps: 0, bitrate: 0,
+      desc: 'Opened from link',
+    });
+  }
 
   document.addEventListener('keydown', function (e) {
     if (!urlModal.hidden) return; // modal owns the keyboard while open
@@ -919,5 +942,6 @@
   updateMuteIcon();
   setEmpty();
   loadEntry(LIBRARY[0]);
+  openFromQuery();
   updateCompressPlan();
 })();

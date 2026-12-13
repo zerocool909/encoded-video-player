@@ -38,6 +38,21 @@ Two or three headline apps from that list, as starting points:
 
 Those links are references only. This repository ships no downloader code, embeds nothing and makes no network calls at page load, so the page keeps working offline and the samples still load when the external list is unreachable. If the list is renamed, moved or archived, look it up by name — the page uses a plain anchor, not an API.
 
+### Get a clip with the helper
+
+`tools/get-clip.mjs` wraps yt-dlp for you: it downloads one clip into `clips/`, serves this folder locally, and opens the player with that clip already loaded.
+
+Requires Node 18+, [yt-dlp](https://github.com/yt-dlp/yt-dlp) and ffmpeg on your PATH.
+
+```bash
+node tools/get-clip.mjs "https://example.com/watch?v=…"
+# 720p cap by default; other options:
+node tools/get-clip.mjs "…" --height 1080
+node tools/get-clip.mjs "…" --out ~/clips --port 9000 --no-open
+```
+
+The helper runs outside the page and does the downloading itself; the site stays static. It also works with any static server if you pass the file to the page directly: `index.html?src=clips/your-clip.mp4` loads that clip on start, provided the server allows range requests.
+
 ### Terms and local law
 
 You are responsible for every clip you download. Check each site's terms of service, and the copyright and other laws where you live, before downloading; only use clips you have the right to use. This project makes no claim that any particular site or file can or should be downloaded, and it does not help bypass paywalls, logins or DRM.
@@ -61,6 +76,7 @@ index.html   # markup
 styles.css    # styling
 app.js        # player logic
 assets/videos # sample encoded videos
+tools/get-clip.mjs # optional: download a clip and open it in the player
 ```
 
 ## License
