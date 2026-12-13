@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Encoded Video Player — Compressed & Encoded Playback</title>
+  <meta name="description" content="A beautiful web player for compressed and encoded video. Play H.264, HEVC, VP9 and more with rich codec analytics." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-orbs" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+      </span>
+      <span class="brand-name">Encoded<span class="accent">Play</span></span>
+    </div>
+    <nav class="topnav">
+      <a href="#player">Player</a>
+      <a href="#library">Library</a>
+      <a href="#about">About</a>
+    </nav>
+    <div class="topbar-right">
+      <span class="pill">v1.0</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Play <span class="grad">compressed &amp; encoded</span> video beautifully.</h1>
+      <p>Drop any encoded file — H.264, HEVC, VP9, AV1 — and get instant playback with rich codec, bitrate and compression analytics.</p>
+    </section>
+
+    <section id="player" class="player-section">
+      <div class="player-card glass">
+        <div class="video-stage" id="videoStage">
+          <video id="video" playsinline preload="metadata"></video>
+          <div class="stage-overlay" id="stageOverlay">
+            <button class="big-play" id="bigPlay" aria-label="Play">
+              <svg viewBox="0 0 24 24" width="40" height="40" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            </button>
+          </div>
+          <div class="controls" id="controls">
+            <div class="seek-row">
+              <input type="range" id="seek" class="seek" min="0" max="1000" value="0" step="1" aria-label="Seek" />
+              <div class="progress-buffer" id="progressBuffer"></div>
+            </div>
+            <div class="control-row">
+              <div class="left-controls">
+                <button class="ctrl" id="playBtn" aria-label="Play/Pause">
+                  <svg class="icon-play" viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                  <svg class="icon-pause" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="display:none"><rect x="5" y="4" width="4" height="16"/><rect x="15" y="4" width="4" height="16"/></svg>
+                </button>
+                <button class="ctrl" id="muteBtn" aria-label="Mute">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7" id="volWave"/></svg>
+                </button>
+                <input type="range" id="volume" class="volume" min="0" max="1" step="0.01" value="1" aria-label="Volume" />
+                <span class="time" id="timeLabel">0:00 / 0:00</span>
+              </div>
+              <div class="right-controls">
+                <select id="speed" class="speed" aria-label="Playback speed">
+                  <option value="0.5">0.5x</option>
+                  <option value="1" selected>1x</option>
+                  <option value="1.25">1.25x</option>
+                  <option value="1.5">1.5x</option>
+                  <option value="2">2x</option>
+                </select>
+                <button class="ctrl" id="pipBtn" aria-label="Picture in Picture">PiP</button>
+                <button class="ctrl" id="fsBtn" aria-label="Fullscreen">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="player-meta">
+          <div class="meta-left">
+            <h2 id="videoTitle">No video loaded</h2>
+            <p id="videoSubtitle" class="subtitle">Drop a file or pick from the library.</p>
+          </div>
+          <div class="meta-actions">
+            <label class="btn btn-primary" for="fileInput">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M8 8l4-4 4 4"/><path d="M4 20h16"/></svg>
+              Open file
+            </label>
+            <input type="file" id="fileInput" accept="video/*" hidden />
+            <button class="btn btn-ghost" id="urlBtn">Load URL</button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="side-panel glass">
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-tab="details">Details</button>
+          <button class="tab" data-tab="compression">Compression</button>
+          <button class="tab" data-tab="library">Library</button>
+        </div>
+
+        <div class="tab-content" id="tab-details">
+          <div class="stat-grid">
+            <div class="stat"><span class="stat-label">Codec</span><span class="stat-value" id="sCodec">—</span></div>
+            <div class="stat"><span class="stat-label">Resolution</span><span class="stat-value" id="sRes">—</span></div>
+            <div class="stat"><span class="stat-label">Duration</span><span class="stat-value" id="sDur">—</span></div>
+            <div class="stat"><span class="stat-label">Frame rate</span><span class="stat-value" id="sFps">—</span></div>
+            <div class="stat"><span class="stat-label">File size</span><span class="stat-value" id="sSize">—</span></div>
+            <div class="stat"><span class="stat-label">Bitrate</span><span class="stat-value" id="sBitrate">—</span></div>
+          </div>
+          <div class="hint">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            <span>Metadata is read from the file container. For precise codec info, use a local file.</span>
+          </div>
+        </div>
+
+        <div class="tab-content hidden" id="tab-compression">
+          <div class="compare">
+            <div class="compare-row">
+              <span>Original (raw estimate)</span>
+              <span class="mono" id="cRaw">—</span>
+            </div>
+            <div class="compare-row">
+              <span>Encoded file</span>
+              <span class="mono" id="cEnc">—</span>
+            </div>
+            <div class="compare-row highlight">
+              <span>Compression ratio</span>
+              <span class="mono" id="cRatio">—</span>
+            </div>
+            <div class="compare-row">
+              <span>Space saved</span>
+              <span class="mono" id="cSaved">—</span>
+            </div>
+          </div>
+          <div class="ratio-bar"><div class="ratio-fill" id="ratioFill"></div></div>
+          <p class="muted small">Raw size estimated as width × height × fps × duration × 3 bytes (uncompressed RGB). Actual codecs vary.</p>
+        </div>
+
+        <div class="tab-content hidden" id="tab-library">
+          <ul class="lib-list" id="libList"></ul>
+        </div>
+      </aside>
+    </section>
+
+    <section id="library" class="library-section">
+      <h3>Sample encoded library</h3>
+      <div class="lib-grid" id="libGrid"></div>
+    </section>
+
+    <section id="about" class="about">
+      <div class="glass about-card">
+        <h3>How it works</h3>
+        <p>Encoded Video Player uses the browser's native media pipeline to decode H.264, HEVC, VP9, AV1 and more. It surfaces container metadata, computes compression ratios against an uncompressed baseline, and offers a polished, keyboard-friendly control surface.</p>
+        <div class="kbd-grid">
+          <div><kbd>Space</kbd> play/pause</div>
+          <div><kbd>←</kbd><kbd>→</kbd> seek ±5s</div>
+          <div><kbd>↑</kbd><kbd>↓</kbd> volume</div>
+          <div><kbd>F</kbd> fullscreen</div>
+          <div><kbd>M</kbd> mute</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Encoded Video Player · Built for the web · MIT</span>
+  </footer>
+
+  <!-- URL modal -->
+  <div class="modal hidden" id="urlModal">
+    <div class="modal-card glass">
+      <h3>Load video from URL</h3>
+      <input type="url" id="urlInput" placeholder="https://example.com/video.mp4" />
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="urlCancel">Cancel</button>
+        <button class="btn btn-primary" id="urlLoad">Load</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
