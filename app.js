@@ -193,8 +193,19 @@
     seek.setAttribute('aria-valuetext', fmtTime(video.currentTime) + ' of ' + fmtTime(video.duration));
   });
   video.addEventListener('canplay', function () { setLoading(false); });
+  function mediaErrorMessage(err, src) {
+    var code = err && err.code;
+    var name = '';
+    try { name = new URL(src, location.href).pathname.split('/').pop() || ''; } catch (e) { name = ''; }
+    if (code === 1) return 'Playback was interrupted before it started. Try again.';
+    if (code === 2) return 'The network dropped while loading this video. Check the link or your connection and try again.';
+    if (code === 3) return 'The browser started decoding this video but the data is corrupt or truncated. Re-download the file and try again.';
+    return 'This link did not load as playable video' + (name ? ' (' + name + ')' : '') +
+      '. It may point at a web page, need a signed-in session or a referer, block direct playback, or be missing. Paste a direct link to a video file such as …/clip.mp4.';
+  }
+
   video.addEventListener('error', function () {
-    setError('The browser could not decode this video (' + (video.error && video.error.message ? video.error.message : 'unsupported format') + '). Try a sample, a local MP4/WebM file, or a direct URL with CORS enabled.');
+    setError(mediaErrorMessage(video.error, video.currentSrc || video.src));
   });
   video.addEventListener('stalled', function () { setLoading(true, 'Buffering…'); });
   video.addEventListener('playing', function () { setLoading(false); });
@@ -488,12 +499,29 @@
     if (e.key === 'Enter' && document.activeElement === urlInput) { e.preventDefault(); urlLoad.click(); }
   });
 
+  var MEDIA_FILE = /\.(mp4|webm|m4v|mov|ogv|ogg|mkv)$/i;
+  var PAGE_HOSTS = /^(www\.)?(youtube\.com|youtu\.be|vimeo\.com|dailymotion\.com|tiktok\.com|instagram\.com|facebook\.com|x\.com|twitter\.com|reddit\.com)$/i;
+
+  function describeUrlProblem(u) {
+    var parsed;
+    try { parsed = new URL(u); } catch (e) { return 'That is not a valid URL.'; }
+    if (!/^https?:$/.test(parsed.protocol)) return 'Only http and https links can be loaded.';
+    if (PAGE_HOSTS.test(parsed.hostname)) {
+      return 'That is a page on ' + parsed.hostname.replace(/^www\./, '') + ', not a video file. Save the clip with a downloader first, then open the downloaded file with Open file.';
+    }
+    if (!MEDIA_FILE.test(parsed.pathname)) {
+      return 'That link has no video extension, so it is likely a web page rather than a file. Direct links end in .mp4, .webm or .mov.';
+    }
+    return '';
+  }
+
   function submitUrl() {
     var u = urlInput.value.trim();
-    var valid = false;
-    try { var parsed = new URL(u); valid = /^https?:$/.test(parsed.protocol); } catch (e) { valid = false; }
-    if (!valid) {
+    var problem = describeUrlProblem(u);
+    var hardError = problem === 'That is not a valid URL.' || problem === 'Only http and https links can be loaded.';
+    if (hardError) {
       urlErr.hidden = false;
+      urlErr.textContent = problem;
       urlInput.setAttribute('aria-invalid', 'true');
       urlInput.focus();
       return;
@@ -502,34 +530,48 @@
     urlInput.removeAttribute('aria-invalid');
     urlLoad.setAttribute('aria-busy', 'true');
     urlLoad.disabled = true;
+
     var entry = {
       id: 'url-' + Date.now(),
-      title: (u.split('/').pop() || 'Remote video'),
+      title: (u.split('/').pop().split('?')[0] || 'Remote video'),
       file: u, codec: 'REMOTE', res: '—', size: 0, dur: 0, fps: 0, bitrate: 0,
       desc: 'Loaded from URL',
     };
+
+    // Probe first; only add the entry to the library once it is actually playable.
     var tmp = document.createElement('video');
     tmp.preload = 'metadata';
+    tmp.muted = true;
     tmp.src = u;
+
+    function settle() {
+      urlLoad.setAttribute('aria-busy', 'false');
+      urlLoad.disabled = false;
+      tmp.removeAttribute('src');
+      tmp.load();
+    }
+
     tmp.addEventListener('loadedmetadata', function () {
-      entry.res = tmp.videoWidth + '×' + tmp.videoHeight;
+      entry.res = (tmp.videoWidth || 0) + '×' + (tmp.videoHeight || 0);
       entry.dur = tmp.duration || 0;
-      updateDetails(entry);
-      updateCompression(entry);
-      videoTitle.textContent = entry.title;
-      videoSubtitle.textContent = entry.desc;
-      setReady(entry.title);
-    });
+      entry.size = 0;
+      entry.bitrate = 0;
+      LIBRARY.push(entry);
+      libList.appendChild(makeLibItem(entry));
+      libGrid.appendChild(makeLibCard(entry));
+      loadEntry(entry);
+      settle();
+      closeModal(true);
+    }, { once: true });
+
     tmp.addEventListener('error', function () {
-      setError('Could not load or probe that URL. It may block cross-origin access (CORS), be offline, or not be a video. Check the link and try again.');
-    });
-    LIBRARY.push(entry);
-    libList.appendChild(makeLibItem(entry));
-    libGrid.appendChild(makeLibCard(entry));
-    loadEntry(entry);
-    urlLoad.setAttribute('aria-busy', 'false');
-    urlLoad.disabled = false;
-    closeModal(true);
+      settle();
+      var hint = describeUrlProblem(u);
+      setError(hint || mediaErrorMessage(tmp.error, u));
+      closeModal(true);
+    }, { once: true });
+
+    tmp.load();
   }
   urlLoad.addEventListener('click', submitUrl);
 
