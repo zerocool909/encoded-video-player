@@ -1,9 +1,0 @@
-node_modules/
-coverage/
-dist/
-site/
-__pycache__/
-.pytest_cache/
-.venv/
-logs/
-.deepeval/
